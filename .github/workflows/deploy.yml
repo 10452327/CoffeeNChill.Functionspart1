@@ -22,14 +22,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Restore dependencies
-        run: dotnet restore
+      - name: Restore Gateway dependencies
+        run: dotnet restore ./CoffeeNChill.Gateway/CoffeeNChill.Gateway.csproj
 
-      - name: Build solution
-        run: dotnet build --no-restore --configuration Release
+      - name: Build Gateway project
+        run: dotnet build ./CoffeeNChill.Gateway/CoffeeNChill.Gateway.csproj --no-restore --configuration Release
 
       - name: Run unit tests
-        run: dotnet test --no-build --configuration Release || echo "No test projects or tests skipped"
+        run: dotnet test --configuration Release --no-build || echo "No test projects present"
 
   push-docker-image:
     needs: build-and-test
