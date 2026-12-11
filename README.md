@@ -4,7 +4,7 @@
 * **Production Gateway Swagger UI:** http://20.87.208.98:5000/swagger/index.html
 * **Docker Hub Repository:** https://hub.docker.com/r/guzman70/coffeenchill-gateway
 * **Video Demonstration (YouTube):** https://youtu.be/8blugNcKy8c
-* **Github:**
+* **Github:** https://github.com/10452327/CoffeeNChill.Functionspart1/tree/main
 
 ---
 
