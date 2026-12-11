@@ -1,9 +1,10 @@
 # CoffeeNChill – Cloud Development (Part 3 / POE)
 
 ## Live Production Deployment
-* **Production Gateway Swagger UI:** `https://YOUR-LIVE-URL-HERE/swagger`
-* **Docker Hub Repository:** `https://hub.docker.com/r/YOUR-DOCKERHUB-USERNAME/coffeenchill-gateway`
-* **Video Demonstration (YouTube):** `https://youtu.be/YOUR-VIDEO-ID`
+* **Production Gateway Swagger UI:** `https://YOUR-LIVE-URL-HERE/swagger`](http://20.87.208.98:5000/swagger/index.html
+* **Docker Hub Repository:** [`https://hub.docker.com/r/YOUR-DOCKERHUB-USERNAME/coffeenchill-gateway`](https://hub.docker.com/r/guzman70/coffeenchill-gateway)
+* **Video Demonstration (YouTube):** https://youtu.be/YOUR-VIDEO-ID`](https://youtu.be/8blugNcKy8c
+* **Github:**
 
 ---
 
