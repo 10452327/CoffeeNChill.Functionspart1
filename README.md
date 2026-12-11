@@ -1,71 +1,36 @@
-# CoffeeNChill – Cloud Development (Part 3 / POE)
+# CoffeeNChill — Part 3 (CLDV6212 Cloud Development)
 
-## Live Production Deployment
-* **Production Gateway Swagger UI:** http://20.87.208.98:5000/swagger/index.html
-* **Docker Hub Repository:** https://hub.docker.com/r/guzman70/coffeenchill-gateway
-* **Video Demonstration (YouTube):** https://youtu.be/8blugNcKy8c
-* **Github:** https://github.com/10452327/CoffeeNChill.Functionspart1/tree/main
-
----
-
-## Project Overview
-CoffeeNChill is a cloud-based coffee shop management system developed for the **CLDV6212 Cloud Development** module. It provides a unified RESTful API for managing coffee shop menu items, operational staff documents, and an asynchronous order-processing queue workflow.
-
-In **Part 3**, access to all CoffeeNChill backend services is consolidated behind an **ASP.NET Core Web API Gateway (.NET 10)** secured with **JWT Bearer Token authentication** and **Role-Based Access Control (RBAC)**, persisting hashed user credentials in **Azure Table Storage** and deploying the containerized stack to a live public host.
+## Links & Deployment Overview
+* **GitHub Repository:** `https://github.com/10452327/CoffeeNChill.Functionspart1/tree/main`
+* **Production Gateway Swagger UI:** `http://20.87.208.98:5000/swagger/index.html`
+* **Postman Collection:** `docs/CoffeeNChill_Part3.postman_collection.json` (`baseUrl` configured for `http://20.87.208.98:5000`)
+* **Docker Hub Gateway Image:** `guzman70/coffeenchill-gateway:v3.0` (`https://hub.docker.com/r/guzman70/coffeenchill-gateway`)
+* **Docker Hub Functions Image:** `guzman70/coffeenchill-functions:v1.0`
+* **Video Demonstration (YouTube):** `https://youtu.be/8blugNcKy8c`
 
 ---
 
-## Technologies Used
-* **Backend & Gateway:** C#, .NET 10, ASP.NET Core Web API, Azure Functions v4 (Isolated Worker)
-* **Cloud Storage & Emulation:** Azure Table Storage (`MenuItems`, `Orders`, `Users`), Azure Blob Storage (`staff-docs`), Azure Storage Queues (`order-processing-queue`), Azurite
-* **Security & Documentation:** JWT Bearer Authentication, BCrypt Password Hashing, Swashbuckle (Swagger / OpenAPI with XML comments)
-* **DevOps & Testing:** Docker, Docker Hub, Docker Compose, GitHub Actions CI/CD, Postman
+## Architecture & Components
+* **ASP.NET Core Unified API Gateway (`CoffeeNChill.Gateway`):** Targets `.NET 10.0` (`net10.0`), exposes Swagger/OpenAPI documentation with XML comments (`GenerateDocumentationFile` enabled) and JWT Bearer (`Authorize`) configuration in all environments, and routes requests across Menu, Staff Documents, and Orders endpoints.
+* **Global Exception-Handling Middleware (`Middleware/ExceptionHandlingMiddleware.cs`):** Catches validation (`ArgumentException`), not-found (`KeyNotFoundException`), unauthorized (`UnauthorizedAccessException`), and unhandled server exceptions, returning consistent JSON error responses (`status`, `error`, `message`, `timestamp`).
+* **Authentication & Role-Based Access Control (`Controllers/AuthController.cs` & `DTOs/AuthDtos.cs`):**
+  * Registers users into the `Users` Azure Table (`PartitionKey` = Role, `RowKey` = normalized Email) with `BCrypt.Net-Next` password hashing and `FullName` / `CreatedDate` properties.
+  * Authenticates users via `POST /api/auth/login` and issues signed JWT Bearer tokens containing `ClaimTypes.Name`, `ClaimTypes.Email`, and `ClaimTypes.Role`.
+  * Enforces `[AllowAnonymous]` on public read/order-queue endpoints and `[Authorize(Roles = "Admin,Staff")]` on protected menu management, staff document (`BlobContainerClient` on `staff-docs`), and order status endpoints.
+* **Azure Functions & Storage (`Functions`, `CoffeeNChill.Functions.csproj`, Azurite):** Works alongside Azure Table, Blob, and Queue storage (or local Azurite in containerized runs) to back menu items, staff documents, and order queuing.
+* **Containerization & CI/CD:**
+  * Multi-stage `CoffeeNChill.Gateway/Dockerfile` building and publishing `.NET 10.0` on port `8080`.
+  * Root `docker-compose.yml` orchestrating `azurite`, `coffeenchill-functions` (`guzman70/coffeenchill-functions:v1.0`), and `api-gateway` (`guzman70/coffeenchill-gateway:v3.0` mapped to `5000:8080`).
+  * GitHub Actions workflow at `.github/workflows/deploy.yml` for automated build, test, Docker Hub image push, and remote VPS deployment.
 
 ---
 
-## System Architecture & Unified Gateway Workflow
-Client applications (Swagger UI, Postman, web/mobile portals) communicate exclusively with the **ASP.NET Core Web API Gateway**, which enforces authentication and authorization before routing requests to storage services and background Azure Functions:
+## Setup & Deployment Instructions
 
-* **Public Access (`[AllowAnonymous]`):** Customers can register, log in, view the menu, and submit orders to the queue without a token.
-* **Staff & Admin Access (`[Authorize(Roles = "Admin,Staff")]`):** Authenticated baristas and managers holding a valid JWT Bearer token can create/update/delete menu items, upload/list/download staff documents, and update order statuses.
-
-### User Profiles Schema (`Users` Azure Table)
-| Property | Type | Description |
-| :--- | :--- | :--- |
-| `PartitionKey` | `string` | User role (`"Admin"`, `"Staff"`, or `"Customer"`) |
-| `RowKey` | `string` | User email address (e.g., `barista@coffeenchill.ac.za`) |
-| `PasswordHash` | `string` | BCrypt-hashed user password |
-| `FullName` | `string` | User's full display name |
-| `CreatedDate` | `DateTime` | UTC account creation timestamp |
-
----
-
-## API Endpoints & RBAC Policies
-
-### Authentication (`/api/auth`)
-* `POST /api/auth/register` (`[AllowAnonymous]`) — Hashes the password with BCrypt and stores the user entity in the `Users` table.
-* `POST /api/auth/login` (`[AllowAnonymous]`) — Verifies credentials and returns a signed JWT containing `ClaimTypes.Name`, `ClaimTypes.Email`, and `ClaimTypes.Role`.
-
-### Menu Management (`/api/menu`)
-* `GET /api/menu` & `GET /api/menu/category/{category}` (`[AllowAnonymous]`) — Retrieves all menu items or filters by category (`PartitionKey`).
-* `POST /api/menu` (`[Authorize(Roles = "Admin,Staff")]`) — Creates a new menu item (validates against negative pricing).
-* `PUT /api/menu/{category}/{id}` (`[Authorize(Roles = "Admin,Staff")]`) — Updates item price or availability.
-* `DELETE /api/menu/{category}/{id}` (`[Authorize(Roles = "Admin,Staff")]`) — Deletes a menu item.
-
-### Staff Documents (`/api/documents` — Azure Blob Storage `staff-docs`)
-* `POST /api/documents/upload` (`[Authorize(Roles = "Admin,Staff")]`) — Streams multipart/form-data file uploads to the `staff-docs` blob container.
-* `GET /api/documents` (`[Authorize(Roles = "Admin,Staff")]`) — Lists stored operational documents with file name, size, and last modified timestamp.
-* `GET /api/documents/download/{fileName}` (`[Authorize(Roles = "Admin,Staff")]`) — Streams the requested file back to the client.
-
-### Order Queue (`/api/orders`)
-* `POST /api/orders/queue` (`[AllowAnonymous]`) — Enqueues customer orders into `order-processing-queue`.
-* `PUT /api/orders/status` (`[Authorize(Roles = "Admin,Staff")]`) — Updates order lifecycle status (`Received` → `Preparing` → `Ready` → `Collected`).
-
----
-
-## Local Setup & Containerized Deployment
-
-### 1. Clone the Repository
+### Pull Images & Run with Docker Compose
 ```bash
-git clone [https://github.com/YOUR-USERNAME/YOUR-REPO-NAME.git](https://github.com/YOUR-USERNAME/YOUR-REPO-NAME.git)
-cd YOUR-REPO-NAME
+git clone [https://github.com/10452327/CoffeeNChill.Functionspart1.git](https://github.com/10452327/CoffeeNChill.Functionspart1.git)
+cd CoffeeNChill.Functionspart1
+docker compose pull
+docker compose up -d
+docker ps
