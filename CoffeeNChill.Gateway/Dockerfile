@@ -1,28 +1,18 @@
-﻿# Build stage
+# Stage 1: Build & Publish
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy the Gateway project file
 COPY ["CoffeeNChill.Gateway.csproj", "./"]
+RUN dotnet restore "CoffeeNChill.Gateway.csproj"
 
-# Restore dependencies
-RUN dotnet restore
-
-# Copy the remaining source files
 COPY . .
+RUN dotnet publish "CoffeeNChill.Gateway.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
-# Publish the application
-RUN dotnet publish -c Release -o /app/publish
-
-# Runtime stage
+# Stage 2: Runtime
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-
-COPY --from=build /app/publish .
-
-# ASP.NET Core listens on port 8080
+EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 
-EXPOSE 8080
-
+COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "CoffeeNChill.Gateway.dll"]
